@@ -7,25 +7,40 @@ export const MEDIAPIPE = {
   poseModel: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
 };
 
-class Smoother {
-  constructor(alpha = 0.55) { this.alpha = alpha; this.prev = new Map(); }
-  // Devuelve landmarks suavizados (EMA) y velocidad por índice (unidades/s normalizadas).
+export class LandmarkSmoother {
+  constructor(positionAlpha = 0.55, velocityCutoffHz = 8) {
+    this.positionAlpha = positionAlpha;
+    this.velocityCutoffHz = velocityCutoffHz;
+    this.prev = new Map();
+  }
+  // Suaviza landmarks y velocidad normalizada; la velocidad usa un paso bajo temporal.
   process(key, landmarks, nowMs) {
     const prev = this.prev.get(key);
     if (!prev || nowMs - prev.t > 300) {
       const copy = landmarks.map(p => ({ x: p.x, y: p.y, z: p.z ?? 0 }));
-      this.prev.set(key, { t: nowMs, points: copy });
+      const velocities = copy.map(() => ({ x: 0, y: 0 }));
+      this.prev.set(key, { t: nowMs, points: copy, velocities });
       return { landmarks: copy, velocities: copy.map(() => ({ x: 0, y: 0 })) };
     }
     const dt = Math.max(1, nowMs - prev.t) / 1000;
+    const velocityAlpha = 1 - Math.exp(-2 * Math.PI * this.velocityCutoffHz * dt);
     const velocities = [], smoothed = [];
     for (let i = 0; i < landmarks.length; i++) {
       const p = landmarks[i], q = prev.points[i] || p;
-      const s = { x: q.x + (p.x - q.x) * this.alpha, y: q.y + (p.y - q.y) * this.alpha, z: p.z ?? 0 };
+      const s = {
+        x: q.x + (p.x - q.x) * this.positionAlpha,
+        y: q.y + (p.y - q.y) * this.positionAlpha,
+        z: p.z ?? 0,
+      };
       smoothed.push(s);
-      velocities.push({ x: (s.x - q.x) / dt, y: (s.y - q.y) / dt });
+      const rawVelocity = { x: (s.x - q.x) / dt, y: (s.y - q.y) / dt };
+      const previousVelocity = prev.velocities[i] || { x: 0, y: 0 };
+      velocities.push({
+        x: previousVelocity.x + (rawVelocity.x - previousVelocity.x) * velocityAlpha,
+        y: previousVelocity.y + (rawVelocity.y - previousVelocity.y) * velocityAlpha,
+      });
     }
-    this.prev.set(key, { t: nowMs, points: smoothed });
+    this.prev.set(key, { t: nowMs, points: smoothed, velocities });
     return { landmarks: smoothed, velocities };
   }
   reset() { this.prev.clear(); }
@@ -35,8 +50,8 @@ export class Vision {
   constructor() {
     this.handLandmarker = null;
     this.poseLandmarker = null;
-    this.handSmoother = new Smoother();
-    this.poseSmoother = new Smoother(0.5);
+    this.handSmoother = new LandmarkSmoother();
+    this.poseSmoother = new LandmarkSmoother(0.5);
     this.lastVideoTime = -1;
   }
   async init({ hands = false, poses = false } = {}) {

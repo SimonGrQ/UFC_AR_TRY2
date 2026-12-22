@@ -62,3 +62,14 @@ button.primary { background: linear-gradient(135deg, #d90429, #ff5964); border: 
 .stat-card table { width: 100%; border-collapse: collapse; color: var(--muted); }
 .stat-card td { padding: 4px 0; }
 .stat-card td:last-child { text-align: right; color: var(--text); font-weight: 700; }
+
+@media (orientation: portrait) and (max-width: 600px) {
+  #hud { left: 7px; right: 7px; gap: 5px; }
+  .hud-center { min-width: 62px; }
+  .hud-name { font-size: .82rem; }
+  #hud-timer { font-size: clamp(1.2rem, 5vw, 1.55rem); }
+  #hud-round { font-size: .75rem; }
+  .bar { height: 14px; }
+  .bar.stamina { height: 7px; }
+  #hud-hint { left: 8px; right: 8px; font-size: .82rem; }
+}

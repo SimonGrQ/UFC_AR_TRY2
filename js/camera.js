@@ -13,12 +13,14 @@ export async function startCamera(video, facingMode = 'user') {
   const problem = cameraSupport();
   if (problem) throw new CameraError(problem);
   stopCamera(video);
+  const portrait = window.matchMedia?.('(orientation: portrait)').matches ?? innerHeight > innerWidth;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
         facingMode,
-        width: { ideal: 1280 }, height: { ideal: 720 },
+        width: { ideal: portrait ? 720 : 1280 },
+        height: { ideal: portrait ? 1280 : 720 },
         frameRate: { ideal: 30, max: 30 },
       },
     });

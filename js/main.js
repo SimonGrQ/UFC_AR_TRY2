@@ -55,6 +55,8 @@ function resize() {
   els.overlay.height = h * Math.min(devicePixelRatio, 2);
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', resize);
+window.visualViewport?.addEventListener('resize', resize);
 
 function showError(message) {
   els.error.textContent = message;
